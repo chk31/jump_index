@@ -296,6 +296,9 @@ export const isTocFile = (json) => json?.app === 'jump-index-toc';
 
 const looseTitle = (s) => normalizeTitle(s).replace(/[^\p{L}\p{N}]/gu, '');
 
+/** 「作品名(巻頭カラー)」「作品名(モノクロ冒頭ページ)」の括弧書きを除く */
+export const stripTocNote = (title) => title.normalize('NFKC').replace(/\s*\([^()]*\)\s*$/, '');
+
 /**
  * 目次（作品名と開始ページ）を掲載レコードと照合し、{レコードID: 直接URL} を作る。
  * 作品名が一致したものだけを対象にし、ページ番号は推測しない。
@@ -318,8 +321,8 @@ export function matchTocLinks(json, records) {
     const pages = new Map();
     for (const { title, startAt } of items) {
       if (typeof title !== 'string' || !Number.isInteger(startAt) || startAt < 0) throw new Error('目次ファイルに不正な項目が含まれています。');
-      // 「作品名(巻頭カラー)」「作品名(モノクロ冒頭ページ)」のように分かれる場合は先頭を使う
-      for (const key of new Set([looseTitle(title), looseTitle(title.normalize('NFKC').replace(/\s*\([^()]*\)\s*$/, ''))])) {
+      // 巻頭カラーとモノクロのように分かれる場合は先頭を使う
+      for (const key of new Set([looseTitle(title), looseTitle(stripTocNote(title))])) {
         if (key) pages.set(key, Math.min(startAt, pages.get(key) ?? Infinity));
       }
     }
