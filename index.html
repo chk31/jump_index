@@ -32,7 +32,6 @@
   <section class="card toolbar" aria-label="検索と操作">
     <input id="search" type="search" placeholder="作品名や号数で検索" aria-label="作品名や号数で検索" autocomplete="off">
     <div class="actions">
-      <button id="add" class="primary" type="button">＋リンク追加</button>
       <button id="export" type="button">データ保存</button>
       <button id="import" type="button">読み込み</button>
       <input id="import-file" type="file" accept="application/json,.json" hidden>
@@ -72,28 +71,6 @@
   <button id="restore" class="link" type="button" hidden></button>
 </footer>
 
-<dialog id="add-dialog" aria-labelledby="add-heading">
-  <form id="add-form" novalidate>
-    <h2 id="add-heading">掲載リンクを追加</h2>
-    <div class="fields">
-      <label class="wide">作品名（必須）<input name="title" maxlength="100" required list="titles"></label>
-      <datalist id="titles"></datalist>
-      <label>話数<input name="chapter" maxlength="80" placeholder="例：第1話"></label>
-      <label>掲載号（必須）<input name="issue" maxlength="60" required list="issues" placeholder="例：2026年50号"></label>
-      <datalist id="issues"></datalist>
-      <label>掲載日<input name="date" type="date"></label>
-      <label class="wide">号の公式URL（必須）<input name="url" type="url" required placeholder="https://shonenjumpplus.com/magazine/…"></label>
-      <label class="wide">作品先頭へのURL<input name="direct" type="url" placeholder="動作を確認できたURLだけ"></label>
-      <label class="wide">最後の号（連載期間をまとめて追加する場合）<input name="until" maxlength="60" list="issues" placeholder="空欄なら1号だけ追加">
-        <span class="hint">掲載号からこの号までを追加します。公式に休載と告知された号は除きます。</span></label>
-    </div>
-    <p id="form-error" class="error" role="alert"></p>
-    <div class="actions end">
-      <button id="cancel" type="button">キャンセル</button>
-      <button class="primary" type="submit">追加する</button>
-    </div>
-  </form>
-</dialog>
 <dialog id="collect-dialog" aria-labelledby="collect-heading">
   <div class="dialog-body">
     <h2 id="collect-heading">作品冒頭への直接リンクをまとめて登録</h2>

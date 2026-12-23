@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as s from '../scripts/sources.mjs';
-import { applyDetails, applyIssue, applyToc, planRange } from '../js/core.js';
+import { applyDetails, applyIssue, applyToc } from '../js/core.js';
 
 const magazine = (over = {}, desc = '') => {
   const j = JSON.stringify({ readableProduct: { typeName: 'magazine', title: '週刊少年ジャンプ 2099年36･37合併号', publishedAt: '2099-08-09T15:00:00Z', permalink: 'https://shonenjumpplus.com/magazine/2', prevReadableProductUri: 'https://shonenjumpplus.com/magazine/1', ...over } });
@@ -26,17 +26,11 @@ test('今号の目次だけを読み、読切を区別する', () => {
   assert.throws(() => s.parseToc('<html></html>'), /構造/);
 });
 
-test('期間追加は休載号と登録済みの号を除く', () => {
+test('目次を後から統合しても号の書誌は保たれる', () => {
   let cat = { schemaVersion: 1, updatedAt: null, sources: [], series: [], issues: [], entries: [] };
   for (let n = 1; n <= 4; n++) {
     cat = applyIssue(cat, { issueLabel: `2099年${n}号`, releaseDate: `2099-01-0${n}`, magazineUrl: `https://shonenjumpplus.com/magazine/${n}`, hiatus: n === 2 ? ['作品Ａ'] : [] });
   }
-  const p = planRange(cat.issues, '作品A', '2099年1号', '2099年4号', new Set(['2099-3']));
-  assert.deepEqual(p.add.map((r) => r.issue), ['2099年1号', '2099年4号']);
-  assert.deepEqual([p.hiatus, p.registered], [['2099年2号'], 1]);
-  assert.ok(planRange(cat.issues, 'A', '2099年4号', '2099年1号', new Set()).error);
-  assert.ok(planRange(cat.issues, 'A', '2000年1号', '2099年1号', new Set()).error);
-  // 目次を後から統合しても号の書誌は保たれる
   const got = applyToc(cat, { issueLabel: '2099年2号', items: [{ title: 'B' }] }, { minItems: 1 }).catalog.issues[1];
   assert.deepEqual([got.magazineUrl, got.hiatus, got.tocComplete], ['https://shonenjumpplus.com/magazine/2', ['作品Ａ'], true]);
 });

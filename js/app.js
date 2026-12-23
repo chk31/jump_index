@@ -1,12 +1,13 @@
 import {
-  catalogRecords, compareRecords, emptyUser, exportBackup, filterSeries, groupSeries, importBackup, issueKey,
-  isTocFile, matchTocLinks, mergedRecords, normalizeTitle, planRange, readingUrl, reconcile, resumeTarget, sanitizeUser, validateCatalog, validateRecord,
+  catalogRecords, compareRecords, emptyUser, exportBackup, filterSeries, groupSeries, importBackup, isTocFile,
+  matchTocLinks, mergedRecords, readingUrl, reconcile, resumeTarget, sanitizeUser, validateCatalog,
 } from './core.js';
 import { collectToc } from './collector.js';
 
 const LEGACY_KEY = 'jump-index-data-v1';
 const USER_KEY = 'jump-index-user-v2';
-const TYPE_LABEL = { new: '新連載', final: '最終回', oneshot: '読切', special: '特別掲載', custom: '手動追加' };
+const REMOVED_KEY = 'jump-index-removed-custom';
+const TYPE_LABEL = { new: '新連載', final: '最終回', oneshot: '読切', special: '特別掲載' };
 const $ = (id) => document.getElementById(id);
 
 let official = [];
@@ -49,6 +50,20 @@ function loadUser() {
   }
 }
 
+/** 索引にない旧版の手動レコードを一覧から外す。元に戻せるよう控えを残せたときだけ消す */
+function dropCustom() {
+  if (!catalogReady || !user.custom.length) return 0;
+  try {
+    const kept = JSON.parse(localStorage.getItem(REMOVED_KEY) ?? '[]');
+    const removed = user.custom.map((r) => ({ ...r, read: !!user.read[r.id] }));
+    localStorage.setItem(REMOVED_KEY, JSON.stringify([...kept, ...removed]));
+  } catch { return 0; }
+  const count = user.custom.length;
+  for (const r of user.custom) delete user.read[r.id];
+  user.custom = [];
+  return count;
+}
+
 async function loadCatalog() {
   try {
     const res = await fetch('data/catalog.json', { cache: 'no-cache' });
@@ -58,7 +73,6 @@ async function loadCatalog() {
     official = catalogRecords(catalog);
     catalogReady = true;
     issues = catalog.issues;
-    $('issues').replaceChildren(...issues.toReversed().map((i) => el('option', { value: i.issueLabel })));
     const complete = issues.filter((i) => i.tocComplete);
     $('catalog-info').textContent = issues.length
       ? `号のリンク：${issues[0].issueLabel}〜${issues.at(-1).issueLabel}の${issues.length}号分。`
@@ -96,7 +110,6 @@ function render() {
   if (!series.some((s) => s.id === selected)) selected = (series.find((s) => !s.oneshot) ?? series[0])?.id ?? null;
 
   $('totals').textContent = `${series.length.toLocaleString()}作品 / ${merged.length.toLocaleString()}件`;
-  $('titles').replaceChildren(...series.map((s) => el('option', { value: s.title })));
   for (const r of document.querySelectorAll('[name=mode]')) r.checked = r.value === user.mode;
   $('mode-help').textContent = user.mode === 'app'
     ? '号のページを開きます。アプリで開いたら、目次から作品を選んでください。'
@@ -121,7 +134,7 @@ function renderList() {
   const shown = filterSeries(series, $('search').value, $('kind').value);
   if (!shown.length) {
     box.replaceChildren(el('p', { className: 'empty', textContent: series.length
-      ? noMatch() : '掲載データがありません。「＋リンク追加」から登録できます。' }));
+      ? noMatch() : '掲載データがありません。' }));
     return;
   }
   box.replaceChildren(...shown.map((s) => el('button', {
@@ -138,7 +151,7 @@ function renderList() {
 function renderDetail() {
   const s = series.find((x) => x.id === selected);
   if (!s) {
-    $('detail').replaceChildren(el('p', { className: 'empty', textContent: '作品を登録すると、ここに掲載号が古い順に並びます。' }));
+    $('detail').replaceChildren(el('p', { className: 'empty', textContent: '作品を選ぶと、ここに掲載号が古い順に並びます。' }));
     return;
   }
   const allRead = s.readCount === s.items.length;
@@ -152,8 +165,7 @@ function renderDetail() {
           type: 'button', className: 'primary', data: { act: 'resume', key: 'resume' },
           textContent: allRead ? '最新の号を開く' : '続きから開く',
           disabled: !readingUrl(resumeTarget(s.items), user.mode),
-        }),
-        el('button', { type: 'button', data: { act: 'add', key: 'add' }, textContent: 'この作品に追加' }))),
+        }))),
     el('ul', { className: 'records' }, ...s.items.map(renderRecord)),
   );
 }
@@ -188,84 +200,9 @@ function open(record) {
   if (url) window.open(url, '_blank', 'noopener,noreferrer');
 }
 
-function openForm(title = '') {
-  $('add-form').reset();
-  $('form-error').textContent = '';
-  $('add-form').elements.title.value = title;
-  $('add-dialog').showModal();
-  $('add-form').elements[title ? 'chapter' : 'title'].focus();
-}
-
-/** 収録済みの号が選ばれたら、公式URLと発売日を補う（手で入れた値は上書きしない） */
-function fillIssue() {
-  const f = $('add-form').elements;
-  const hit = f.issue.value.trim() && issues.find((i) => issueKey(i.issueLabel) === issueKey(f.issue.value));
-  if (!hit) return;
-  for (const [input, value] of [[f.url, hit.magazineUrl], [f.date, hit.releaseDate]]) {
-    if (input.value && input.value !== input.dataset.auto) continue;
-    input.value = value;
-    input.dataset.auto = input.value;
-  }
-}
-
-function submitForm(event) {
-  event.preventDefault();
-  const input = Object.fromEntries(new FormData(event.target));
-  const { value, error } = validateRecord(input);
-  if (error) { $('form-error').textContent = error; return; }
-
-  const current = mergedRecords(official, user);
-  const names = (r) => [r.title, ...r.aliases].map(normalizeTitle);
-  const finish = (message) => {
-    reconcile(user, official);
-    const ok = save();
-    $('search').value = '';
-    selected = mergedRecords(official, user).find((r) => names(r).includes(normalizeTitle(value.title)))?.seriesId ?? selected;
-    $('kind').value = groupSeries(mergedRecords(official, user)).find((s) => s.id === selected)?.oneshot ? 'all' : 'serial';
-    $('add-dialog').close();
-    render();
-    document.querySelector('.series[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });
-    if (ok) toast(message);
-  };
-
-  if (input.until.trim()) {
-    if (value.chapter || value.direct) {
-      $('form-error').textContent = 'まとめて追加するときは、話数と作品先頭へのURLを空欄にしてください。';
-      return;
-    }
-    const registered = new Set(current.filter((r) => names(r).includes(normalizeTitle(value.title))).map((r) => issueKey(r.issue)));
-    const plan = planRange(issues, value.title, value.issue, input.until, registered);
-    if (plan.error || !plan.add.length) {
-      $('form-error').textContent = plan.error ?? '追加できる号がありません。';
-      return;
-    }
-    if (!confirm(`「${value.title}」を${plan.add.length}件追加しますか？\n公式告知による休載で除外：${plan.hiatus.join('、') || 'なし'}\n登録済み：${plan.registered}件`)) return;
-    for (const r of plan.add) user.custom.push({ id: crypto.randomUUID(), ...r });
-    finish(`${plan.add.length}件追加しました。`);
-    return;
-  }
-
-  const same = current.find((r) => names(r).includes(normalizeTitle(value.title))
-    && issueKey(r.issue) === issueKey(value.issue) && (!value.chapter || !r.chapter || r.chapter === value.chapter));
-  // 登録済みの公式掲載には、確認した直接URLだけを足せる
-  if (same && !(same.official && value.direct && !same.direct)) {
-    $('form-error').textContent = 'この作品の同じ号はすでに登録されています。';
-    return;
-  }
-
-  const id = crypto.randomUUID();
-  if (same) user.direct[same.id] = value.direct;
-  else user.custom.push({ id, ...value });
-  finish(same ? '直接リンクを登録しました。' : '追加しました。');
-}
-
 function remove(record) {
   if (!confirm(`「${record.title}」${record.issue}${record.chapter ? `（${record.chapter}）` : ''}を削除しますか？`)) return;
-  if (record.official) user.hidden[record.id] = true;
-  else {
-    user.custom = user.custom.filter((r) => r.id !== record.id);
-    delete user.read[record.id];
-  }
+  user.hidden[record.id] = true;
   save();
   render();
 }
@@ -306,11 +243,7 @@ async function copyCollector() {
 /** 目次から作った直接リンクを加える。既読や登録済みの直接リンクは変えない */
 function importToc(json) {
   const { links, unmatched, issueCount } = matchTocLinks(json, mergedRecords(official, user).filter((r) => !r.direct));
-  const custom = new Map(user.custom.map((r) => [r.id, r]));
-  for (const [id, url] of Object.entries(links)) {
-    if (custom.has(id)) custom.get(id).direct = url;
-    else user.direct[id] = url;
-  }
+  Object.assign(user.direct, links);
   const ok = save();
   render();
   if ($('collect-dialog').open) $('collect-dialog').close();
@@ -333,19 +266,16 @@ async function upload(event) {
     alert(`読み込めませんでした。\n${e instanceof SyntaxError ? 'JSONの形式が正しくありません。' : e.message}`);
     return;
   }
-  if (!confirm('現在の既読記録と手動追加した掲載を、すべてファイルの内容に置き換えます。よろしいですか？')) return;
+  if (!confirm('現在の既読記録を、すべてファイルの内容に置き換えます。よろしいですか？')) return;
   user = next;
+  const dropped = dropCustom();
   const ok = save();
   render();
-  if (ok) toast('読み込みました。');
+  if (ok) toast(dropped ? `読み込みました。索引にない${dropped}件は除きました。` : '読み込みました。');
 }
 
 $('search').addEventListener('input', renderList);
 $('kind').addEventListener('change', renderList);
-$('add').addEventListener('click', () => openForm());
-$('cancel').addEventListener('click', () => $('add-dialog').close());
-$('add-form').elements.issue.addEventListener('change', fillIssue);
-$('add-form').addEventListener('submit', submitForm);
 $('export').addEventListener('click', download);
 $('import').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', upload);
@@ -368,7 +298,6 @@ $('detail').addEventListener('click', (e) => {
   const record = s.items.find((r) => r.id === b.dataset.id);
   const { act } = b.dataset;
   if (act === 'resume') open(resumeTarget(s.items));
-  else if (act === 'add') openForm(s.title);
   else if (act === 'open') open(record);
   else if (act === 'delete') remove(record);
   else if (act === 'read') {
@@ -386,5 +315,8 @@ window.addEventListener('storage', (e) => {
 
 await loadCatalog();
 loadUser();
-if (catalogReady && reconcile(user, official)) save();
+if (catalogReady) {
+  const merged = reconcile(user, official);
+  if (dropCustom() || merged) save();
+}
 render();
