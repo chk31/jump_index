@@ -301,6 +301,51 @@ export function importBackup(json, records, currentMode = 'browser', newId = () 
   return user;
 }
 
+/* ---------- 電子版の目次から作品冒頭への直接リンクを作る ---------- */
+
+export const isTocFile = (json) => json?.app === 'jump-index-toc';
+
+const looseTitle = (s) => normalizeTitle(s).replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * 目次（作品名と開始ページ）を掲載レコードと照合し、{レコードID: 直接URL} を作る。
+ * 作品名が一致したものだけを対象にし、ページ番号は推測しない。
+ */
+export function matchTocLinks(json, records) {
+  if (!isTocFile(json) || !Array.isArray(json.issues)) throw new Error('目次ファイルの形式が正しくありません。');
+  const byUrl = new Map();
+  for (const r of records) {
+    if (!byUrl.has(r.url)) byUrl.set(r.url, []);
+    byUrl.get(r.url).push(r);
+  }
+  const links = {};
+  const unmatched = [];
+  let issueCount = 0;
+  for (const { url, items } of json.issues) {
+    if (!isOfficialUrl(url) || !Array.isArray(items)) throw new Error('目次ファイルに不正な号が含まれています。');
+    const targets = url ? byUrl.get(url) : undefined;
+    if (!targets) continue;
+    issueCount++;
+    const pages = new Map();
+    for (const { title, startAt } of items) {
+      if (typeof title !== 'string' || !Number.isInteger(startAt) || startAt < 0) throw new Error('目次ファイルに不正な項目が含まれています。');
+      // 「作品名(巻頭カラー)」「作品名(モノクロ冒頭ページ)」のように分かれる場合は先頭を使う
+      for (const key of new Set([looseTitle(title), looseTitle(title.normalize('NFKC').replace(/\s*\([^()]*\)\s*$/, ''))])) {
+        if (key) pages.set(key, Math.min(startAt, pages.get(key) ?? Infinity));
+      }
+    }
+    const used = new Set();
+    // 同じ号に本編と番外編があるときは、本編にだけ割り当てる
+    for (const r of [...targets].sort((a, b) => isExtra(a) - isExtra(b))) {
+      const key = [r.title, ...(r.aliases ?? [])].map(looseTitle).find((k) => pages.has(k));
+      if (!key || used.has(key)) { unmatched.push(r); continue; }
+      used.add(key);
+      links[r.id] = `${url}#mainPage-${pages.get(key)}`;
+    }
+  }
+  return { links, unmatched, issueCount };
+}
+
 /* ---------- 公式目次からの更新 ---------- */
 
 const PUB_TYPES = new Set(['regular', 'new', 'final', 'oneshot', 'special']);

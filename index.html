@@ -68,6 +68,7 @@
   <p>掲載号のリンクと最新号の目次は公式サイト、過去号の掲載作品と話数は<a href="https://www.jajanken.net/" target="_blank" rel="noopener">ジャジャン研</a>（非公式）のデータに基づきます。</p>
   <p>漫画の画像・本文は掲載していません。閲覧には少年ジャンプ＋での購読・購入が必要です。集英社とは関係のない非公式ツールです。</p>
   <p>既読記録はこのブラウザ内だけに保存されます。消えると困る場合は「データ保存」でバックアップしてください。</p>
+  <button id="collect" class="link" type="button">作品冒頭への直接リンクをまとめて登録</button>
   <button id="restore" class="link" type="button" hidden></button>
 </footer>
 
@@ -92,6 +93,24 @@
       <button class="primary" type="submit">追加する</button>
     </div>
   </form>
+</dialog>
+<dialog id="collect-dialog" aria-labelledby="collect-heading">
+  <div class="dialog-body">
+    <h2 id="collect-heading">作品冒頭への直接リンクをまとめて登録</h2>
+    <p>電子版の目次はログイン中しか見られないため、ご自身のPCのブラウザで集めます。集めるのは作品名と開始ページだけです。</p>
+    <ol>
+      <li>「コードをコピー」を押します。</li>
+      <li><a href="https://shonenjumpplus.com/" target="_blank" rel="noopener">少年ジャンプ＋</a>をPCで開き、購読中のアカウントでログインします。</li>
+      <li>開発者ツール（F12）の「コンソール」に貼り付けて実行します。終わるまでタブを閉じないでください。</li>
+      <li>保存された <code>jump-index-toc.json</code> を「目次ファイルを読み込む」で選びます。</li>
+    </ol>
+    <p id="collect-status" class="muted"></p>
+    <div class="actions end">
+      <button id="collect-close" type="button">閉じる</button>
+      <button id="collect-import" type="button">目次ファイルを読み込む</button>
+      <button id="collect-copy" class="primary" type="button">コードをコピー</button>
+    </div>
+  </div>
 </dialog>
 <p id="toast" class="toast" role="status"></p>
 <noscript><p class="wrap">このアプリには JavaScript が必要です。</p></noscript>
