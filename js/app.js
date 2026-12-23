@@ -1,7 +1,8 @@
 import {
   catalogRecords, compareRecords, emptyUser, exportBackup, filterSeries, groupSeries, importBackup, issueKey,
-  mergedRecords, normalizeTitle, planRange, readingUrl, reconcile, resumeTarget, sanitizeUser, validateCatalog, validateRecord,
+  isTocFile, matchTocLinks, mergedRecords, normalizeTitle, planRange, readingUrl, reconcile, resumeTarget, sanitizeUser, validateCatalog, validateRecord,
 } from './core.js';
+import { collectToc } from './collector.js';
 
 const LEGACY_KEY = 'jump-index-data-v1';
 const USER_KEY = 'jump-index-user-v2';
@@ -277,13 +278,57 @@ function download() {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/** 直接リンクがまだ1件もない号だけを、新しい順に収集対象にする */
+function pendingTocUrls() {
+  const done = new Set(mergedRecords(official, user).filter((r) => r.direct).map((r) => r.url));
+  return issues.map((i) => i.magazineUrl).filter((u) => u && !done.has(u)).reverse();
+}
+
+function openCollector() {
+  const count = pendingTocUrls().length;
+  $('collect-status').textContent = count
+    ? `直接リンクが未登録の${count}号分を集めます。所要時間の目安は約${Math.ceil(count * 1.6 / 60)}分です。`
+    : 'すべての号に直接リンクが登録されています。';
+  $('collect-copy').disabled = !count;
+  $('collect-dialog').showModal();
+}
+
+async function copyCollector() {
+  try {
+    await navigator.clipboard.writeText(`(${collectToc})(${JSON.stringify(pendingTocUrls())})`);
+    toast('コピーしました。');
+    $('collect-copy').textContent = 'コピーしました';
+  } catch {
+    alert('コピーできませんでした。ブラウザのクリップボード許可を確認してください。');
+  }
+}
+
+/** 目次から作った直接リンクを加える。既読や登録済みの直接リンクは変えない */
+function importToc(json) {
+  const { links, unmatched, issueCount } = matchTocLinks(json, mergedRecords(official, user).filter((r) => !r.direct));
+  const custom = new Map(user.custom.map((r) => [r.id, r]));
+  for (const [id, url] of Object.entries(links)) {
+    if (custom.has(id)) custom.get(id).direct = url;
+    else user.direct[id] = url;
+  }
+  const ok = save();
+  render();
+  if ($('collect-dialog').open) $('collect-dialog').close();
+  if (ok) {
+    alert(`${issueCount}号分の目次から、直接リンクを${Object.keys(links).length}件登録しました。`
+      + (unmatched.length ? `\n目次と作品名が一致しなかった${unmatched.length}件は、号のページを開きます。` : ''));
+  }
+}
+
 async function upload(event) {
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
   let next;
   try {
-    next = importBackup(JSON.parse(await file.text()), official, user.mode);
+    const json = JSON.parse(await file.text());
+    if (isTocFile(json)) { importToc(json); return; }
+    next = importBackup(json, official, user.mode);
   } catch (e) {
     alert(`読み込めませんでした。\n${e instanceof SyntaxError ? 'JSONの形式が正しくありません。' : e.message}`);
     return;
@@ -304,6 +349,10 @@ $('add-form').addEventListener('submit', submitForm);
 $('export').addEventListener('click', download);
 $('import').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', upload);
+$('collect').addEventListener('click', openCollector);
+$('collect-copy').addEventListener('click', copyCollector);
+$('collect-import').addEventListener('click', () => $('import-file').click());
+$('collect-close').addEventListener('click', () => $('collect-dialog').close());
 $('restore').addEventListener('click', () => { user.hidden = {}; save(); render(); });
 for (const r of document.querySelectorAll('[name=mode]')) {
   r.addEventListener('change', () => { user.mode = r.value; save(); render(); });

@@ -82,7 +82,8 @@ input:not([type=radio], [type=file]) { width: 100%; min-height: 44px; font-size:
 
 dialog { border: 0; border-radius: 14px; padding: 0; width: min(560px, calc(100vw - 24px)); color: inherit; }
 dialog::backdrop { background: rgb(17 24 39 / .55); }
-dialog form { padding: 20px; display: grid; gap: 14px; }
+dialog ol { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; }
+dialog form, .dialog-body { padding: 20px; display: grid; gap: 14px; }
 .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .fields label { font-size: .85rem; font-weight: 700; display: grid; gap: 4px; align-content: start; min-width: 0; }
 .wide { grid-column: 1 / -1; }
