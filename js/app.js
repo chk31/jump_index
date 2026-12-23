@@ -121,8 +121,8 @@ function render() {
   $('mode').setAttribute('aria-checked', String(app));
   $('mode-label').textContent = `アプリモード ${app ? 'ON' : 'OFF'}`;
   $('mode-help').textContent = app
-    ? 'アプリモード：号のページを開きます。開いたら「目次を見る」から作品を選んでください。'
-    : 'ブラウザモード：公式ビューアの掲載ページへ直接移動します。';
+    ? 'アプリモード：号を開き、「目次を見る」から作品を選びます。'
+    : 'ブラウザモード：作品の掲載ページを直接開きます。';
   const hidden = official.filter((r) => user.hidden[r.id]).length;
   $('restore').hidden = !hidden;
   $('restore').textContent = `削除した掲載 ${hidden}件を元に戻す`;
@@ -223,13 +223,12 @@ function renderRecord(r) {
   if (url) title.href = url;
   const box = el('input', { type: 'checkbox', checked: r.read, data: { read: r.id, key: `r:${r.id}` }, attrs: { 'aria-label': `${r.issue}を既読にする` } });
   return el('li', { className: `record${r.read ? ' is-read' : ''}` },
-    el('span', { className: 'record-date', textContent: r.date.replaceAll('-', '.') }),
     el('div', { className: 'record-copy' },
       el('div', {}, title, TYPE_LABEL[r.type] ? el('span', { className: `tag tag-${r.type}`, textContent: TYPE_LABEL[r.type] }) : null),
       r.chapter ? el('p', { className: 'chapter', textContent: r.chapter }) : null,
-      el('p', { className: 'meta', textContent: !url ? 'リンク未確認' : page != null ? `掲載開始 ${page}ページ` : '号のページを開きます' })),
+      el('p', { className: 'meta', textContent: [r.date.replaceAll('-', '.'), !url ? 'リンク未確認' : page != null ? `${page}ページから` : '号のページ'].filter(Boolean).join('・') })),
     el('label', { className: 'check' }, box, '既読'),
-    el('button', { type: 'button', className: 'delete', textContent: '削除', data: { delete: r.id }, attrs: { 'aria-label': `${r.issue}を削除` } }));
+    el('button', { type: 'button', className: 'plain', textContent: '削除', data: { delete: r.id }, attrs: { 'aria-label': `${r.issue}を削除` } }));
 }
 
 /* ---------- 操作 ---------- */

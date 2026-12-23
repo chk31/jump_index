@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#263f61">
 <meta name="description" content="週刊少年ジャンプの掲載号を作品別に整理する、非公式の個人用索引です。">
 <title>ジャンプの本棚</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ff4b2b'/%3E%3Ctext x='16' y='24' font-size='22' font-weight='900' font-family='sans-serif' text-anchor='middle' fill='black'%3EJ%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23263f61'/%3E%3Ctext x='16' y='24' font-size='22' font-weight='900' font-family='sans-serif' text-anchor='middle' fill='white'%3EJ%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
 <script type="module" src="js/app.js"></script>
 </head>
 <body>
 <header class="site-header">
   <div class="topline">
-    <p class="eyebrow">WEEKLY SHONEN JUMP / READING INDEX</p>
+    <p class="eyebrow">WEEKLY SHONEN JUMP<span class="wide"> / READING INDEX</span></p>
     <button id="mode" class="switch" type="button" role="switch" aria-checked="false" aria-label="アプリモード" aria-describedby="mode-help">
       <span id="mode-label">アプリモード OFF</span><span class="track" aria-hidden="true"></span>
     </button>
   </div>
   <div class="masthead">
     <h1><a href="#"><span aria-hidden="true">📚</span> ジャンプの本棚</a></h1>
-    <p>2022年31号からの掲載号を、作品ごとに。</p>
+    <p class="lead">2022年31号からの掲載号を、作品ごとに。</p>
     <p id="mode-help" class="mode-help" aria-live="polite"></p>
   </div>
 </header>
@@ -42,7 +42,7 @@
         <option value="count">掲載号が多い順</option>
       </select></label>
     </div>
-    <p id="count" class="count" role="status"></p>
+    <div class="count-row"><p id="count" class="count" role="status"></p></div>
     <section id="favorites-panel" aria-labelledby="favorites-heading" hidden>
       <h2 id="favorites-heading" class="section-title section-favorite">★ お気に入り</h2>
       <div id="favorites" class="grid"></div>
@@ -55,17 +55,15 @@
   <section id="detail-panel" aria-labelledby="detail-title" hidden>
     <a class="back" href="#">← 全作品の索引へ</a>
     <div class="detail-head">
-      <span id="detail-emoji" class="detail-emoji" aria-hidden="true"></span>
-      <div>
-        <h2 id="detail-title" tabindex="-1"></h2>
-        <p><span id="detail-completed" class="tag" hidden>完結済み</span> <span id="detail-meta"></span></p>
-      </div>
+      <span id="detail-emoji" class="emoji" aria-hidden="true"></span>
+      <h2 id="detail-title" tabindex="-1"></h2>
+      <span id="detail-completed" class="tag" hidden>完結済み</span>
       <div id="detail-favorite"></div>
     </div>
+    <p id="detail-meta" class="meta"></p>
     <div class="actions">
       <a id="open-resume" class="button primary" target="_blank" rel="noopener noreferrer">続きから開く ↗</a>
-      <a id="open-latest" class="button" target="_blank" rel="noopener noreferrer">最新の掲載号を開く ↗</a>
-      <button id="save-series" type="button">一覧を保存</button>
+      <a id="open-latest" class="button" target="_blank" rel="noopener noreferrer">最新号を開く ↗</a>
     </div>
     <div class="tools">
       <label class="field grow">掲載号を検索<input id="issue-search" type="search" placeholder="例：2025年、49号、サブタイトル" autocomplete="off"></label>
@@ -76,7 +74,10 @@
       </select></label>
       <label class="check"><input id="unread" type="checkbox">未読のみ</label>
     </div>
-    <p id="issue-count" class="count" role="status"></p>
+    <div class="count-row">
+      <p id="issue-count" class="count" role="status"></p>
+      <button id="save-series" class="plain" type="button">一覧を保存（CSV）</button>
+    </div>
     <ul id="records" class="records"></ul>
     <p id="records-empty" class="empty" hidden>条件に合う掲載号がありません。</p>
   </section>
