@@ -99,3 +99,24 @@ test('作品名と号数で検索できる', () => {
   assert.deepEqual(c.filterSeries(l, '51号').map((s) => s.title), ['カグラバチ']);
   assert.equal(c.filterSeries(l, 'zzz').length, 0);
 });
+
+test('お気に入りを保存・復元できる', () => {
+  const recs = c.catalogRecords(build(toc('2026年50号', ['A'])));
+  const u = c.emptyUser();
+  u.favorites[recs[0].seriesId] = true;
+  assert.deepEqual(c.importBackup(JSON.parse(JSON.stringify(c.exportBackup(u, c.mergedRecords(recs, u)))), recs).favorites, u.favorites);
+});
+
+test('最終回で完結とみなし、連載再開や番外編を区別する', () => {
+  const group = (types) => c.groupSeries(types.map((type, i) => ({ id: `${i}`, seriesId: 's', title: 'A', aliases: [], chapter: '', issue: `2026年${i + 1}号`, date: '', type })))[0].completed;
+  assert.equal(group(['new', 'regular', 'final']), true);
+  assert.equal(group(['regular', 'final', 'special']), true);
+  assert.equal(group(['final', 'regular']), false);
+});
+
+test('かなの違いを無視して検索し、CSV を安全に書き出す', () => {
+  const [s] = c.groupSeries([{ id: '1', seriesId: 's', title: 'カグラバチ', aliases: [], chapter: '=1+1', issue: '2026年1号', date: '', url: URL1, direct: `${URL1}#mainPage-67`, type: 'regular' }]);
+  assert.equal(c.filterSeries([s], 'かぐら').length, 1);
+  assert.equal(c.startPage(s.items[0]), 67);
+  assert.match(c.seriesCsv(s.items), /"'=1\+1","67"/);
+});
