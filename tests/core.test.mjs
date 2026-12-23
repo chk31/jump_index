@@ -73,8 +73,7 @@ test('書き出しと読み込みで状態が復元される', () => {
   u.mode = 'app';
   u.read[recs[0].id] = true;
   u.hidden[recs[1].id] = true;
-  u.custom.push({ id: 'x', title: 'C', chapter: '第1話', issue: '2020年1号', date: '', url: URL1, direct: '' });
-  u.read.x = true;
+  u.direct[recs[0].id] = `${URL1}#mainPage-3`;
   const got = c.importBackup(JSON.parse(JSON.stringify(c.exportBackup(u, c.mergedRecords(recs, u)))), recs);
   const view = (user) => c.mergedRecords(recs, user).map(({ id, ...r }) => r);
   assert.deepEqual(view(got), view(u));

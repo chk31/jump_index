@@ -154,7 +154,7 @@ export function sanitizeUser(raw) {
   return u;
 }
 
-/** 手動追加・読み込み共通の検証。{value} または {error} を返す */
+/** 読み込むレコードの検証。{value} または {error} を返す */
 export function validateRecord(input) {
   const get = (k) => (typeof input?.[k] === 'string' ? input[k].trim() : '');
   const v = { title: get('title'), chapter: get('chapter'), issue: get('issue'), date: get('date'), url: get('url'), direct: get('direct') };
@@ -189,7 +189,7 @@ function officialIndex(records) {
   };
 }
 
-/** 手動レコードと同じ掲載が公式側に追加されたら、既読と直接URLを引き継いで一本化する */
+/** 旧版で手動追加・読み込みしたレコードのうち、索引にある掲載へ既読と直接URLを引き継ぐ */
 export function reconcile(user, records) {
   const find = officialIndex(records);
   const claimed = new Set();
@@ -212,19 +212,8 @@ export function reconcile(user, records) {
 
 /** 掲載データとユーザーデータを合成した表示用レコード */
 export function mergedRecords(records, user) {
-  const official = records.filter((r) => !user.hidden[r.id])
+  return records.filter((r) => !user.hidden[r.id])
     .map((r) => ({ ...r, direct: r.direct || user.direct[r.id] || '', read: !!user.read[r.id] }));
-  const byName = new Map();
-  for (const r of records) for (const t of [r.title, ...r.aliases]) byName.set(normalizeTitle(t), r);
-  const custom = user.custom.map((r) => {
-    const s = byName.get(normalizeTitle(r.title));
-    return {
-      ...r, title: s?.title ?? r.title, aliases: s?.aliases ?? [],
-      seriesId: s?.seriesId ?? `custom:${normalizeTitle(r.title)}`,
-      type: 'custom', official: false, read: !!user.read[r.id],
-    };
-  });
-  return [...official, ...custom];
 }
 
 export function groupSeries(merged) {
@@ -377,24 +366,6 @@ export function applyIssue(catalog, info) {
   const errors = validateCatalog(next);
   if (errors.length) throw new Error(errors.join('\n'));
   return next;
-}
-
-/**
- * 利用者が指定した連載期間から手動レコードの候補を作る。
- * 公式の休載告知がある号と登録済みの号は除く。
- */
-export function planRange(issues, title, fromLabel, toLabel, registeredKeys) {
-  const at = (label) => issues.findIndex((i) => issueKey(i.issueLabel) === issueKey(label));
-  const [from, to] = [at(fromLabel), at(toLabel)];
-  if (from < 0 || to < 0) return { error: 'まとめて追加するときは、候補に出る掲載号から選んでください。' };
-  if (from > to) return { error: '最後の号は、最初の号より後の号を選んでください。' };
-  const plan = { add: [], hiatus: [], registered: 0 };
-  for (const i of issues.slice(from, to + 1)) {
-    if ((i.hiatus ?? []).some((h) => normalizeTitle(h) === normalizeTitle(title))) plan.hiatus.push(i.issueLabel);
-    else if (registeredKeys.has(issueKey(i.issueLabel))) plan.registered++;
-    else if (i.magazineUrl) plan.add.push({ title, chapter: '', issue: i.issueLabel, date: i.releaseDate, url: i.magazineUrl, direct: '' });
-  }
-  return plan;
 }
 
 /**
