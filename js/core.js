@@ -14,8 +14,10 @@ export function normalizeTitle(s) {
     .replace(/[“”]/g, '"');
 }
 
+/** 検索用。カタカナとひらがなの差も無視する */
 export function normalizeSearch(s) {
-  return String(s ?? '').normalize('NFKC').trim().toLowerCase();
+  return String(s ?? '').normalize('NFKC').trim().toLowerCase()
+    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
 
 /** 少年ジャンプ＋の HTTPS URL だけを許可する */
@@ -134,14 +136,14 @@ export function catalogRecords(catalog) {
 /* ---------- ユーザーデータ層 ---------- */
 
 export function emptyUser() {
-  return { version: 2, mode: 'browser', read: {}, hidden: {}, direct: {}, custom: [] };
+  return { version: 2, mode: 'browser', read: {}, hidden: {}, favorites: {}, direct: {}, custom: [] };
 }
 
 export function sanitizeUser(raw) {
   const u = emptyUser();
   if (!raw || typeof raw !== 'object') return u;
   if (raw.mode === 'app') u.mode = 'app';
-  for (const k of ['read', 'hidden']) {
+  for (const k of ['read', 'hidden', 'favorites']) {
     for (const [id, v] of Object.entries(raw[k] ?? {})) if (v === true) u[k][id] = true;
   }
   for (const [id, v] of Object.entries(raw.direct ?? {})) if (isOfficialUrl(v)) u.direct[id] = v;
@@ -227,6 +229,8 @@ export function groupSeries(merged) {
     s.items.sort(compareRecords);
     s.readCount = s.items.filter((r) => r.read).length;
     s.oneshot = s.items.every(isExtra);
+    // 最終回より後に本編がなければ完結
+    s.completed = s.items.filter((r) => !isExtra(r)).at(-1)?.type === 'final';
   }
   return list.sort((a, b) => a.title.localeCompare(b.title, 'ja', { numeric: true }));
 }
@@ -252,6 +256,20 @@ export function readingUrl(record, mode) {
   return isOfficialUrl(url) ? url : '';
 }
 
+/** 直接リンクに含まれる掲載開始ページ */
+export function startPage(record) {
+  const m = /#mainPage-(\d+)$/.exec(record.direct);
+  return m ? +m[1] : null;
+}
+
+/** 作品の掲載号一覧を表計算ソフト向けの CSV にする */
+export function seriesCsv(items) {
+  // 数式として解釈される先頭文字を無害化する
+  const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@\t]/, "'$&").replaceAll('"', '""')}"`;
+  const rows = items.map((r) => [r.title, r.issue, r.date, r.chapter, startPage(r), r.direct || r.url, r.read ? '既読' : '未読']);
+  return `\uFEFF${[['作品', '掲載号', '発売日', '話数', '開始ページ', 'URL', '状態'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
+}
+
 /* ---------- バックアップ ---------- */
 
 export function exportBackup(user, merged) {
@@ -261,7 +279,7 @@ export function exportBackup(user, merged) {
       { id, title, chapter, issue, date, url, direct, read, ...(official ? { source: 'official' } : {}) }
     )),
     // v1 の items だけでは表せない情報（削除済みの公式掲載など）
-    user: { mode: user.mode, read: user.read, hidden: user.hidden, direct: user.direct },
+    user: { mode: user.mode, read: user.read, hidden: user.hidden, favorites: user.favorites, direct: user.direct },
   };
 }
 
