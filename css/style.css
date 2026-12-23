@@ -33,6 +33,7 @@ button:hover:not(:disabled) { background: #f0f2f6; }
 button:disabled { color: var(--muted); background: #f0f2f6; cursor: not-allowed; }
 .primary, .primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
 .primary:hover:not(:disabled) { background: var(--accent-dark); }
+.site-footer a { color: inherit; }
 .link { border: 0; background: none; padding: 0; text-decoration: underline; }
 input:not([type=radio], [type=file]) { width: 100%; min-height: 44px; font-size: 16px; font-weight: 400; border: 1px solid #cfd4de; border-radius: 8px; padding: 0 12px; background: #fff; }
 :focus-visible { outline: 3px solid #4b83f0; outline-offset: 2px; }

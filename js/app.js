@@ -61,8 +61,7 @@ async function loadCatalog() {
     const complete = issues.filter((i) => i.tocComplete);
     $('catalog-info').textContent = issues.length
       ? `号のリンク：${issues[0].issueLabel}〜${issues.at(-1).issueLabel}の${issues.length}号分。`
-        + `公式目次から自動収録した号：${complete.length ? `${complete[0].issueLabel}以降の${complete.length}号分` : 'なし'}。`
-        + `それより前の掲載は「＋リンク追加」で登録できます。最終更新 ${new Date(catalog.updatedAt).toLocaleDateString('ja-JP')}`
+        + `掲載作品は${complete.length}号分を収録。最終更新 ${new Date(catalog.updatedAt).toLocaleDateString('ja-JP')}`
       : '公式掲載データはまだ収録されていません。';
   } catch {
     notice('掲載データを読み込めませんでした。通信状態を確認して再読み込みしてください。既読記録は保持されています。');
@@ -93,7 +92,7 @@ function render() {
   const focusKey = document.activeElement?.dataset?.key;
   const merged = mergedRecords(official, user);
   series = groupSeries(merged);
-  if (!series.some((s) => s.id === selected)) selected = series[0]?.id ?? null;
+  if (!series.some((s) => s.id === selected)) selected = (series.find((s) => !s.oneshot) ?? series[0])?.id ?? null;
 
   $('totals').textContent = `${series.length.toLocaleString()}作品 / ${merged.length.toLocaleString()}件`;
   $('titles').replaceChildren(...series.map((s) => el('option', { value: s.title })));
@@ -110,13 +109,18 @@ function render() {
   if (focusKey) document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus({ preventScroll: true });
 }
 
+function noMatch() {
+  const all = $('kind').value === 'all' ? 0 : filterSeries(series, $('search').value).length;
+  return `一致する作品がありません。${all ? `「すべて」に切り替えると${all}作品あります。` : ''}`;
+}
+
 function renderList() {
   const box = $('series-list');
   const scroll = box.scrollTop;
   const shown = filterSeries(series, $('search').value, $('kind').value);
   if (!shown.length) {
     box.replaceChildren(el('p', { className: 'empty', textContent: series.length
-      ? '一致する作品がありません。' : '掲載データがありません。「＋リンク追加」から登録できます。' }));
+      ? noMatch() : '掲載データがありません。「＋リンク追加」から登録できます。' }));
     return;
   }
   box.replaceChildren(...shown.map((s) => el('button', {
@@ -215,8 +219,8 @@ function submitForm(event) {
     reconcile(user, official);
     const ok = save();
     $('search').value = '';
-    $('kind').value = 'all';
     selected = mergedRecords(official, user).find((r) => names(r).includes(normalizeTitle(value.title)))?.seriesId ?? selected;
+    $('kind').value = groupSeries(mergedRecords(official, user)).find((s) => s.id === selected)?.oneshot ? 'all' : 'serial';
     $('add-dialog').close();
     render();
     document.querySelector('.series[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' });

@@ -1,7 +1,7 @@
 // 掲載データの更新。検証がすべて通ったときだけ data/catalog.json を置き換える
 import { appendFile, readFile, rename, writeFile } from 'node:fs/promises';
-import { applyIssue, applyToc, issueKey, normalizeTitle, parseIssue } from '../js/core.js';
-import { PLUS_URL, TOC_URL, parseLatestMagazineUrl, parseMagazine, parseToc } from './sources.mjs';
+import { applyDetails, applyIssue, applyToc, issueKey, normalizeTitle, parseIssue, serializeCatalog } from '../js/core.js';
+import { JAJANKEN_URL, PLUS_URL, TOC_URL, parseJajanken, parseLatestMagazineUrl, parseMagazine, parseToc } from './sources.mjs';
 
 const FILE = new URL('../data/catalog.json', import.meta.url);
 const FIRST = { year: 2022, number: 31 };
@@ -58,12 +58,34 @@ if (latest && issueKey(latest.issueLabel) !== issueKey(toc.issueLabel)) {
   log.push(`注意: 電子版の最新号は${latest.issueLabel}、公式目次は${toc.issueLabel}です。次回の実行で補完します`);
 }
 
+// 3. 話数と、公式目次を取りこぼした号を非公式の号別データで補う。失敗しても公式分の更新は止めない
+try {
+  const order = (label) => { const p = parseIssue(label); return p.year * 100 + p.numbers[0]; };
+  let pending = catalog.issues.filter((i) => !i.detailUrl).map((i) => order(i.issueLabel));
+  let page = new URL('issues/latest', JAJANKEN_URL).href;
+  while (page && pending.length) {
+    const detail = parseJajanken(await get(page));
+    const key = order(detail.issueLabel);
+    if (key < Math.min(...pending)) break; // 未補完の号が相手側にない
+    if (pending.includes(key)) {
+      const r = applyDetails(catalog, detail);
+      catalog = r.catalog;
+      log.push(`号別データで補完: ${detail.issueLabel}（掲載の追加 ${r.added.length}件）`);
+      pending = pending.filter((k) => k !== key);
+    }
+    page = detail.prev;
+    await sleep(1000);
+  }
+} catch (e) {
+  log.push(`注意: 号別データでの補完を中断しました（${e.message}）`);
+}
+
 if (JSON.stringify(catalog) === JSON.stringify(before)) log.push('変更なし');
 else {
   catalog.updatedAt = new Date().toISOString();
-  catalog.sources = [TOC_URL, PLUS_URL];
+  catalog.sources = [TOC_URL, PLUS_URL, JAJANKEN_URL];
   const tmp = new URL('catalog.json.tmp', FILE);
-  await writeFile(tmp, `${JSON.stringify(catalog, null, 1)}\n`);
+  await writeFile(tmp, serializeCatalog(catalog));
   await rename(tmp, FILE);
 }
 console.log(log.join('\n'));

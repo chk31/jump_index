@@ -69,6 +69,12 @@ export function compareRecords(a, b) {
 
 /* ---------- 掲載データ層 ---------- */
 
+/** 差分を追いやすいよう1件1行で書き出す */
+export function serializeCatalog(c) {
+  return `{\n${Object.entries(c).map(([k, v]) => `${JSON.stringify(k)}: ${Array.isArray(v) && v.length
+    ? `[\n${v.map((x) => JSON.stringify(x)).join(',\n')}\n]` : JSON.stringify(v)}`).join(',\n')}\n}\n`;
+}
+
 export function validateCatalog(c) {
   const errors = [];
   if (!c || c.schemaVersion !== 1) return ['schemaVersion が不正です'];
@@ -163,6 +169,8 @@ export function validateRecord(input) {
   return { value: v };
 }
 
+const isExtra = (r) => r.type === 'oneshot' || r.type === 'special';
+
 /** 同じ作品・同じ号の公式レコードを探すための索引 */
 function officialIndex(records) {
   const map = new Map();
@@ -175,7 +183,7 @@ function officialIndex(records) {
   }
   return (item) => {
     const hits = map.get(`${normalizeTitle(item.title)}|${issueKey(item.issue)}`) ?? [];
-    if (!item.chapter) return hits.length === 1 ? hits[0] : undefined;
+    if (!item.chapter) return hits.length === 1 ? hits[0] : hits.find((h) => !isExtra(h));
     return hits.find((h) => h.chapter === item.chapter)
       ?? (hits.length === 1 && !hits[0].chapter ? hits[0] : undefined);
   };
@@ -229,7 +237,7 @@ export function groupSeries(merged) {
   for (const s of list) {
     s.items.sort(compareRecords);
     s.readCount = s.items.filter((r) => r.read).length;
-    s.oneshot = s.items.every((r) => r.type === 'oneshot' || r.type === 'special');
+    s.oneshot = s.items.every(isExtra);
   }
   return list.sort((a, b) => a.title.localeCompare(b.title, 'ja', { numeric: true }));
 }
@@ -398,5 +406,36 @@ export function applyToc(catalog, toc, { minItems = 10 } = {}) {
   next.issues.sort((a, b) => a.issueId.localeCompare(b.issueId));
   const errors = validateCatalog(next);
   if (errors.length) throw new Error(errors.join('\n'));
+  return { catalog: next, added };
+}
+
+/**
+ * 非公式の号別データで補完する。公式目次がある号には話数だけを足し、作品は増やさない。
+ * 公式目次がない号は掲載作品ごと登録する。
+ */
+export function applyDetails(catalog, detail, opts) {
+  const find = (c) => c.issues.find((i) => issueKey(i.issueLabel) === issueKey(detail.issueLabel));
+  const issue = find(catalog);
+  if (!issue) throw new Error(`号が未登録です: ${detail.issueLabel}`);
+  const conflict = detail.items.find((x) => !isExtra(x) && (issue.hiatus ?? []).some((h) => normalizeTitle(h) === normalizeTitle(x.title)));
+  if (conflict) throw new Error(`公式の休載告知と矛盾しています: ${detail.issueLabel} ${conflict.title}`);
+
+  let next;
+  let added = [];
+  if (issue.tocComplete) {
+    next = structuredClone(catalog);
+    const titles = new Map(next.series.map((s) => [s.seriesId, [s.title, ...s.aliases].map(normalizeTitle)]));
+    const rest = [...detail.items];
+    for (const e of next.entries.filter((x) => x.issueId === issue.issueId)) {
+      const n = rest.findIndex((x) => titles.get(e.seriesId).includes(normalizeTitle(x.title)));
+      if (n < 0) continue;
+      const [x] = rest.splice(n, 1);
+      if (!e.chapter) e.chapter = x.chapter;
+      if (e.publicationType === 'regular') e.publicationType = x.type;
+    }
+  } else {
+    ({ catalog: next, added } = applyToc(catalog, { ...detail, issueLabel: issue.issueLabel }, opts));
+  }
+  find(next).detailUrl = detail.sourceUrl;
   return { catalog: next, added };
 }

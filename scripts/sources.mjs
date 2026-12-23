@@ -54,7 +54,7 @@ export function parseLatestMagazineUrl(html) {
 function publicationType(tag) {
   if (/読切|読み切り/.test(tag)) return 'oneshot';
   if (/新連載/.test(tag)) return 'new';
-  if (/最終回|完結/.test(tag)) return 'final';
+  if (/最終回|完結|連載終了/.test(tag)) return 'final';
   if (/特別|出張|番外/.test(tag)) return 'special';
   return 'regular';
 }
@@ -74,4 +74,32 @@ export function parseToc(html) {
     return { title, tag, type: publicationType(tag) };
   });
   return { issueLabel: canonicalLabel(text(meta[1])), items };
+}
+
+/**
+ * ジャジャン研（https://www.jajanken.net/）の号別ページ。
+ * 公式サイトが過去号の目次を公開していないため、過去分の補完にだけ使う非公式の情報源
+ */
+export const JAJANKEN_URL = 'https://www.jajanken.net/';
+
+export function parseJajanken(html) {
+  const h1 = text(html.match(/<h1 class="page-title">([\s\S]*?)<\/h1>/)?.[1] ?? '');
+  const table = html.match(/<table class="chapters">[\s\S]*?<\/table>/)?.[0];
+  if (!h1.startsWith('週刊少年ジャンプ') || !table) throw new Error('号別データが見つかりません（ページ構造が変わった可能性があります）');
+  const items = [...table.matchAll(/<tr class="([^"]*)">([\s\S]*?)<\/tr>/g)].map(([, cls, row]) => {
+    const cell = (name) => row.match(new RegExp(`<td class="${name}">([\\s\\S]*?)</td>`))?.[1] ?? '';
+    const pills = [...cell('title').matchAll(/<span class="chapter-pill[^"]*">([\s\S]*?)<\/span>/g)].map((m) => text(m[1])).join(' ');
+    const chapter = text(cell('title').replace(/<span class="chapter-pill[^"]*">[\s\S]*?<\/span>/g, '')).slice(0, 80);
+    const type = /番外編/.test(chapter) ? 'special' : /yomikiri/.test(cls) ? 'oneshot' : publicationType(pills);
+    return {
+      title: text(cell('sakuhin')),
+      chapter,
+      tag: pills,
+      type,
+    };
+  });
+  // /issues/latest のページには固定URLが書かれていない
+  const self = html.match(/href="\/en(\/issues\/\d{4}-\d{2}-\d{2})"/)?.[1];
+  const prev = html.match(/class="prev-issue-link" href="(\/issues\/\d{4}-\d{2}-\d{2})"/)?.[1];
+  return { issueLabel: canonicalLabel(h1), items, sourceUrl: new URL(self ?? '/', JAJANKEN_URL).href, prev: prev ? new URL(prev, JAJANKEN_URL).href : null };
 }

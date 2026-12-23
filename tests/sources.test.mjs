@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as s from '../scripts/sources.mjs';
-import { applyIssue, applyToc, planRange } from '../js/core.js';
+import { applyDetails, applyIssue, applyToc, planRange } from '../js/core.js';
 
 const magazine = (over = {}, desc = '') => {
   const j = JSON.stringify({ readableProduct: { typeName: 'magazine', title: '週刊少年ジャンプ 2099年36･37合併号', publishedAt: '2099-08-09T15:00:00Z', permalink: 'https://shonenjumpplus.com/magazine/2', prevReadableProductUri: 'https://shonenjumpplus.com/magazine/1', ...over } });
@@ -39,4 +39,26 @@ test('期間追加は休載号と登録済みの号を除く', () => {
   // 目次を後から統合しても号の書誌は保たれる
   const got = applyToc(cat, { issueLabel: '2099年2号', items: [{ title: 'B' }] }, { minItems: 1 }).catalog.issues[1];
   assert.deepEqual([got.magazineUrl, got.hiatus, got.tocComplete], ['https://shonenjumpplus.com/magazine/2', ['作品Ａ'], true]);
+});
+
+const jj = (label, rows) => `<a href="/en/issues/2099-01-15">English</a><a class="prev-issue-link" href="/issues/2099-01-08">1号</a>
+<h1 class="page-title"><span>週刊少年ジャンプ</span><span>${label}</span></h1><table class="chapters"><tbody>${rows.map(([t, c, pill = '', cls = '']) => `<tr class="${cls}"><td class="order">1</td><td class="sakuhin"><a>${t}</a></td><td class="title">${pill && `<span class="chapter-pill">${pill}</span>`}${c}</td></tr>`).join('')}</tbody></table>`;
+
+test('号別データから話数と種別を読む', () => {
+  const d = s.parseJajanken(jj('2099年2号', [['A', '第1話 始まり', '新連載 巻頭カラー', 'new-sakuhins'], ['B', '', '読切', 'yomikiri'], ['C', '最後', '連載終了'], ['A', '番外編 X', '読切', 'yomikiri']]));
+  assert.deepEqual(d.items.map((i) => [i.title, i.chapter, i.type]), [['A', '第1話 始まり', 'new'], ['B', '', 'oneshot'], ['C', '最後', 'final'], ['A', '番外編 X', 'special']]);
+  assert.equal(d.prev, 'https://www.jajanken.net/issues/2099-01-08');
+  assert.equal(d.sourceUrl, 'https://www.jajanken.net/issues/2099-01-15');
+});
+
+test('公式目次がある号は話数だけ補い、ない号は作品ごと補う', () => {
+  const blank = { schemaVersion: 1, updatedAt: null, sources: [], series: [], issues: [], entries: [] };
+  let cat = applyIssue(blank, { issueLabel: '2099年1号', releaseDate: '2099-01-01', magazineUrl: '', hiatus: [] });
+  cat = applyIssue(cat, { issueLabel: '2099年2号', releaseDate: '2099-01-08', magazineUrl: '', hiatus: ['Z'] });
+  cat = applyToc(cat, { issueLabel: '2099年1号', items: [{ title: 'A' }] }, { minItems: 1 }).catalog;
+  const items = [{ title: 'Ａ', chapter: '第1話', type: 'new' }, { title: 'B', chapter: '', type: 'regular' }];
+  const one = applyDetails(cat, { issueLabel: '2099年1号', items, sourceUrl: 'x' }).catalog;
+  assert.deepEqual(one.entries.map((e) => [e.chapter, e.publicationType]), [['第1話', 'new']]);
+  assert.equal(applyDetails(cat, { issueLabel: '2099年2号', items, sourceUrl: 'x' }, { minItems: 1 }).added.length, 2);
+  assert.throws(() => applyDetails(cat, { issueLabel: '2099年2号', items: [{ title: 'Z', type: 'regular' }], sourceUrl: 'x' }, { minItems: 1 }), /矛盾/);
 });
