@@ -1,0 +1,37 @@
+{
+  "app": "jump-index-toc",
+  "version": 1,
+  "issues": [
+    {
+      "url": "https://shonenjumpplus.com/magazine/9253191258260099019",
+      "items": [
+        { "title": "付録 第2回「WT100」最終TOP30キャラポスター!!用イラスト", "startAt": 4 },
+        { "title": "付録 鈴木祐斗先生描き下ろし!!5主人公集結スペシャルポスター!!用イラスト", "startAt": 6 },
+        { "title": "魔男のイチ(巻頭カラー)", "startAt": 10 },
+        { "title": "魔男のイチ(モノクロ冒頭ページ)", "startAt": 35 },
+        { "title": "さむわんへるつ", "startAt": 55 },
+        { "title": "ONE PIECE", "startAt": 79 },
+        { "title": "鵺の陰陽師", "startAt": 99 },
+        { "title": "しのびごと", "startAt": 119 },
+        { "title": "ロクのおかしな家", "startAt": 139 },
+        { "title": "ウラのレポート", "startAt": 159 },
+        { "title": "カグラバチ", "startAt": 179 },
+        { "title": "2号連続！財宝冬来！ドリームシップ応募者全員サービス!!!第1弾", "startAt": 196 },
+        { "title": "盗賊と大聖女", "startAt": 197 },
+        { "title": "銀座裏通り交番の日月さん", "startAt": 247 },
+        { "title": "アニマルシグナル", "startAt": 267 },
+        { "title": "となりのテニス部のキミと。", "startAt": 291 },
+        { "title": "僕とロボコ", "startAt": 313 },
+        { "title": "エンタメディスカバリー ジャンプ探検隊", "startAt": 342 },
+        { "title": "ジャンがあぶない！", "startAt": 345 },
+        { "title": "あかね噺", "startAt": 361 },
+        { "title": "UNDER DOCTOR", "startAt": 381 },
+        { "title": "HAL FORMULA", "startAt": 403 },
+        { "title": "グレイキースの魔界語訳録", "startAt": 423 },
+        { "title": "悪祓士のキヨシくん", "startAt": 443 },
+        { "title": "2年B組 勇者デストロイヤーず", "startAt": 463 },
+        { "title": "本誌版次号予告／本誌版目次・作者コメント", "startAt": 486 }
+      ]
+    }
+  ]
+}
