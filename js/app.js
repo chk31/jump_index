@@ -194,7 +194,7 @@ function renderDetail(s) {
 
   const years = [...new Set(s.items.map((r) => r.issue.slice(0, 4)))];
   const year = years.includes($('year').value) ? $('year').value : '';
-  $('year').replaceChildren(el('option', { value: '', textContent: 'すべての年' }), ...years.map((y) => el('option', { value: y, textContent: `${y}年` })));
+  $('year').replaceChildren(el('option', { value: '', textContent: 'すべて' }), ...years.map((y) => el('option', { value: y, textContent: `${y}年` })));
   $('year').value = year;
 
   const query = normalizeSearch($('issue-search').value);
