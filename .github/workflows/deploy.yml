@@ -2,6 +2,7 @@ name: GitHub Pages へ公開
 on:
   push:
     branches: [main]
+    paths-ignore: ['toc/**'] # 目次ファイルは更新ワークフローが取り込んでから公開する
   workflow_dispatch:
   workflow_call:
 permissions:

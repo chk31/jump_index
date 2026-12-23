@@ -3,6 +3,9 @@ on:
   schedule:
     # 日本時間 月曜12:07。取りこぼすと目次を後から取得できないため、水・金にも再確認する
     - cron: '7 3 * * 1,3,5'
+  push:
+    branches: [main]
+    paths: ['toc/*.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +25,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/update.mjs
+      # 公式サイトの取得に失敗しても、目次ファイルの取り込みは続ける
+      - id: official
+        continue-on-error: true
+        run: node scripts/update.mjs
+      - id: toc
+        run: node scripts/apply-toc-files.mjs
       - run: npm test
       - id: commit
         run: |
@@ -33,11 +41,17 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "掲載データを更新" -- data/catalog.json
+          git pull --rebase origin main
           git push
           echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: 失敗があれば知らせる
+        if: steps.official.outcome == 'failure' || steps.toc.outputs.rejected == 'true'
+        run: |
+          echo "公式サイトの取得か目次ファイルの検査に失敗しました。上のログを確認してください。"
+          exit 1
   deploy:
     needs: update
-    if: needs.update.outputs.changed == 'true'
+    if: ${{ !cancelled() && needs.update.outputs.changed == 'true' }}
     permissions:
       contents: read
       pages: write
