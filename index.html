@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#111827">
+<meta name="description" content="週刊少年ジャンプの掲載号を作品別に整理する、非公式の個人用索引です。">
+<title>ジャンプ 連載作品索引</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ed3548'/%3E%3Ctext x='16' y='24' font-size='22' font-weight='900' font-family='sans-serif' text-anchor='middle' fill='white'%3EJ%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <div class="logo" aria-hidden="true">J</div>
+    <div>
+      <p class="brand">JUMP INDEX</p>
+      <p class="tagline">週刊少年ジャンプを、作品から探す。</p>
+    </div>
+    <p class="unofficial">非公式の個人用ツール</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="title-row">
+    <h1>作品別読み返し</h1>
+    <p id="totals" class="muted"></p>
+  </div>
+
+  <section class="card toolbar" aria-label="検索と操作">
+    <input id="search" type="search" placeholder="作品名や号数で検索" aria-label="作品名や号数で検索" autocomplete="off">
+    <div class="actions">
+      <button id="add" class="primary" type="button">＋リンク追加</button>
+      <button id="export" type="button">データ保存</button>
+      <button id="import" type="button">読み込み</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden>
+    </div>
+    <fieldset class="mode">
+      <legend>開き方</legend>
+      <label><input type="radio" name="mode" value="browser"><span>ブラウザ</span></label>
+      <label><input type="radio" name="mode" value="app"><span>アプリ</span></label>
+      <p id="mode-help" class="muted"></p>
+    </fieldset>
+  </section>
+
+  <p id="notice" class="notice" role="alert" hidden></p>
+
+  <div class="columns">
+    <section class="card list-card" aria-labelledby="list-heading">
+      <div class="list-head">
+        <h2 id="list-heading">作品一覧</h2>
+        <select id="kind" aria-label="作品の種類">
+          <option value="all">すべて</option>
+          <option value="serial">連載</option>
+          <option value="oneshot">読切・特別</option>
+        </select>
+      </div>
+      <div id="series-list" class="series-list"></div>
+    </section>
+    <section id="detail" class="card detail" aria-label="作品の掲載号"></section>
+  </div>
+</main>
+
+<footer class="wrap site-footer">
+  <p id="catalog-info"></p>
+  <p>漫画の画像・本文は掲載していません。閲覧には少年ジャンプ＋での購読・購入が必要です。集英社とは関係のない非公式ツールです。</p>
+  <p>既読記録はこのブラウザ内だけに保存されます。消えると困る場合は「データ保存」でバックアップしてください。</p>
+  <button id="restore" class="link" type="button" hidden></button>
+</footer>
+
+<dialog id="add-dialog" aria-labelledby="add-heading">
+  <form id="add-form" novalidate>
+    <h2 id="add-heading">掲載リンクを追加</h2>
+    <div class="fields">
+      <label class="wide">作品名（必須）<input name="title" maxlength="100" required list="titles"></label>
+      <datalist id="titles"></datalist>
+      <label>話数<input name="chapter" maxlength="80" placeholder="例：第1話"></label>
+      <label>掲載号（必須）<input name="issue" maxlength="60" required list="issues" placeholder="例：2026年50号"></label>
+      <datalist id="issues"></datalist>
+      <label>掲載日<input name="date" type="date"></label>
+      <label class="wide">号の公式URL（必須）<input name="url" type="url" required placeholder="https://shonenjumpplus.com/magazine/…"></label>
+      <label class="wide">作品先頭へのURL<input name="direct" type="url" placeholder="動作を確認できたURLだけ"></label>
+      <label class="wide">最後の号（連載期間をまとめて追加する場合）<input name="until" maxlength="60" list="issues" placeholder="空欄なら1号だけ追加">
+        <span class="hint">掲載号からこの号までを追加します。公式に休載と告知された号は除きます。</span></label>
+    </div>
+    <p id="form-error" class="error" role="alert"></p>
+    <div class="actions end">
+      <button id="cancel" type="button">キャンセル</button>
+      <button class="primary" type="submit">追加する</button>
+    </div>
+  </form>
+</dialog>
+<p id="toast" class="toast" role="status"></p>
+<noscript><p class="wrap">このアプリには JavaScript が必要です。</p></noscript>
+</body>
+</html>

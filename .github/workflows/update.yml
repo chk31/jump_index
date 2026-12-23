@@ -1,0 +1,45 @@
+name: 掲載データの更新
+on:
+  schedule:
+    # 日本時間 月曜12:07。取りこぼすと目次を後から取得できないため、水・金にも再確認する
+    - cron: '7 3 * * 1,3,5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: update-catalog
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/update.mjs
+      - run: npm test
+      - id: commit
+        run: |
+          if git diff --quiet -- data/catalog.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "掲載データを更新" -- data/catalog.json
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+  deploy:
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
